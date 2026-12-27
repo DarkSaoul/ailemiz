@@ -799,6 +799,7 @@ async function boot() {
   connect();
   if ('serviceWorker' in navigator) { try { sw = await navigator.serviceWorker.register(ROOT+'sw.js'); await subscribe(); } catch (e) { console.error(e); } }
 }
+
 // ---------- Aile araçları ve cihaz tercihleri ----------
 Object.assign(I,{
   house:'<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z"/>',

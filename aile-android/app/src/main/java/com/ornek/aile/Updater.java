@@ -38,12 +38,28 @@ public class Updater {
                     int latest = j.getInt("versionCode");
                     String apk = j.optString("url", "https://ornek.com/Ailemiz.apk");
                     int cur = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode;
-                    if (latest <= cur) return;
-                    notifyUpdate(ctx, apk); // yedek: push bildirimi
-                    // Asıl: uygulama açılır açılmaz tam ekran "Güncelle" penceresi.
-                    ctx.startActivity(new Intent(ctx, UpdateActivity.class)
-                            .putExtra("url", apk)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    if (latest <= cur) {
+                        // Güncel: beklemedeki kaydı temizle.
+                        ctx.getSharedPreferences("aile", Context.MODE_PRIVATE).edit()
+                                .remove("upd_vc").remove("upd_url").apply();
+                        return;
+                    }
+                    // Beklemedeki güncellemeyi kaydet; LauncherActivity açılışta ÖN PLANDA tam ekran
+                    // gösterir (arka plandan aktivite başlatma kısıtına takılmadan).
+                    ctx.getSharedPreferences("aile", Context.MODE_PRIVATE).edit()
+                            .putInt("upd_vc", latest).putString("upd_url", apk).apply();
+                    notifyUpdate(ctx, apk); // ayrıca push bildirimi
+                    // Ön plan izni varken (uygulama yeni açıldı) hemen tam ekran göster.
+                    final String fApk = apk;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                ctx.startActivity(new Intent(ctx, UpdateActivity.class)
+                                        .putExtra("url", fApk)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                            } catch (Exception e) { /* engellenirse sonraki açılışta gösterilir */ }
+                        }
+                    });
                 } catch (Exception e) { /* yok say */ }
             }
         }).start();

@@ -36,16 +36,22 @@ function accessToken() {
   });
 }
 
-// data: yalnızca string değerler. Döner: HTTP kodu (404/410 => token geçersiz, silinmeli).
-function send(fcmToken, data) {
+// data: yalnızca string değerler. notif (isteğe bağlı): {title, body, channel} — verilirse
+// FCM bir "notification" bloğu da gönderir; böylece uygulama KAPALI/arka planda olsa bile
+// bildirimi sistem gösterir (veri yalnızca uygulama açıkken onMessageReceived'a ulaşır).
+// Döner: HTTP kodu (404/410 => token geçersiz, silinmeli).
+function send(fcmToken, data, notif) {
   return accessToken().then(at => new Promise(resolve => {
-    const payload = JSON.stringify({
-      message: {
-        token: fcmToken,
-        data: data,
-        android: { priority: 'high' }
-      }
-    });
+    const message = {
+      token: fcmToken,
+      data: data,
+      android: { priority: 'high' }
+    };
+    if (notif) {
+      message.notification = { title: notif.title, body: notif.body };
+      message.android.notification = { channel_id: notif.channel || 'messages', sound: 'default' };
+    }
+    const payload = JSON.stringify({ message });
     const req = https.request('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send', {
       method: 'POST', timeout: 10000,
       headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }

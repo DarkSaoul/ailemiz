@@ -146,6 +146,26 @@ function notify(uid, payload, ttl) {
   }).catch(e => console.error('Bildirim kaydı güncellenemedi:',e.code)));
 }
 
+// Yeni mesaj bildirimi: native uygulaması (FCM token'ı) olana gerçek native bildirim,
+// yoksa web push. Böylece mesaj bildirimleri de arama gibi native ve profil resimli gelir.
+function msgPush(toU, fromU, text, g) {
+  const tag = 'm' + (g ? GROUP : fromU.id);
+  const title = fromU.name + (g ? ' (Aile grubu)' : '');
+  if (fcm.enabled() && toU.fcm && toU.fcm.length) {
+    const body = String(text || '');
+    // NOT: 'from' FCM'de rezerve bir anahtardır; 'fromid' kullanıyoruz.
+    // YALNIZCA-VERI (data-only): bildirimi her zaman uygulamanın kendi kodu çizer (onMessageReceived),
+    // böylece uygulama kapalıyken bile gönderenin profil fotoğrafı (avatar) gösterilir.
+    // (notification bloğu eklenirse sistem çizer ve avatar görünmez; arama da data-only ve kapalıyken çalışıyor.)
+    const data = { type: 'msg', fromid: String(fromU.id), name: title, body, tag, avatar: fromU.avatar || '' };
+    toU.fcm.slice().forEach(t => fcm.send(t, data).then(code => {
+      if (code === 404 || code === 410 || code === 403) { toU.fcm = toU.fcm.filter(x => x !== t); save(); }
+    }).catch(() => {}));
+    return;
+  }
+  notify(toU.id, { title, body: text, tag }, 86400);
+}
+
 // Mesajı kaydeder, uygulaması açık olmayanlara bildirim yollar.
 function deliver(me, to, kind, body, text, extra) {
   let m;
@@ -153,7 +173,7 @@ function deliver(me, to, kind, body, text, extra) {
   catch (e) { if (['photo','voice','file','video'].includes(kind)) dropMedia(body); throw e; }
   const g = to.id === GROUP;
   (g ? db.users.filter(u => u.id !== me.id) : [to]).forEach(u => {
-    if (!online(u.id)) notify(u.id, { title: me.name + (g ? ' (Aile grubu)' : ''), body: text, tag: 'm' + (g ? GROUP : me.id) }, 86400);
+    if (!online(u.id)) msgPush(u, me, text, g);
   });
   return m;
 }
@@ -225,7 +245,7 @@ function ringPush(c) {
   const to = user(c.to), from = user(c.from); if (!to || !from) return;
   // Native uygulaması olan (FCM token'ı bulunan) kullanıcıya gerçek arama ekranı gönder.
   if (fcm.enabled() && to.fcm && to.fcm.length) {
-    const data = { type: 'call', call: c.id, name: from.name, video: c.video ? '1' : '0' };
+    const data = { type: 'call', call: c.id, name: from.name, video: c.video ? '1' : '0', avatar: from.avatar || '' };
     to.fcm.slice().forEach(t => fcm.send(t, data).then(code => {
       if (code === 404 || code === 410 || code === 403) { to.fcm = to.fcm.filter(x => x !== t); save(); }
       else if (code < 200 || code > 299) console.error('FCM arama bildirimi gönderilemedi, kod:', code);
@@ -482,6 +502,17 @@ async function handle(req, res) {
       if (owner && owner.fcm && owner.fcm.includes(b.token) && c.state === 'ringing') endCall(c, 'declined');
     }
     return json(res, 200, { ok: 1 });
+  }
+
+  // Oturumsuz: profil resmini native bildirim/arama ekranı çekebilsin (yalnızca mevcut bir
+  // kullanıcının avatar id'si; id'ler rastgele ve tahmin edilemez).
+  if (p.startsWith('/api/pub-avatar/') && req.method === 'GET') {
+    const id = p.slice(16);
+    if (!/^[\w-]+$/.test(id) || !db.users.some(u => u.avatar === id)) throw new Err(404, 'Bulunamadı');
+    return fs.readFile(path.join(PHOTOS, id), (e, d) => {
+      if (e) return json(res, 404, { error: 'Bulunamadı' });
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); res.end(d);
+    });
   }
 
   const me = sessionOf(req);

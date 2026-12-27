@@ -24,6 +24,8 @@ public class Application extends android.app.Application {
   @Override
   public void onCreate() {
       super.onCreate();
-      
+      // Mesaj bildirim kanalını baştan oluştur; böylece uygulama kapalıyken gelen mesaj
+      // bildirimini sistem doğru kanalla gösterebilir.
+      AileFcmService.ensureMsgChannel(this);
   }
 }

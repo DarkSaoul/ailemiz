@@ -15,6 +15,7 @@
  */
 package com.ornek.aile;
 
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -43,8 +44,18 @@ public class LauncherActivity
         // Uygulamaya girildiğinde çalan arama bildirimini kapat (kullanıcı aramayı
         // artık uygulama içinde görüp yanıtlayacak). Bildirim yoksa etkisizdir.
         androidx.core.app.NotificationManagerCompat.from(this).cancel(AileFcmService.NID);
-        // Yeni sürüm var mı diye kontrol et; varsa "Güncelleme hazır" bildirimi göster.
+        // Yeni sürüm var mı diye kontrol et; varsa beklemeye kaydeder + push gösterir.
         Updater.check(this);
+        // Önceki kontrolde beklemeye alınmış bir güncelleme varsa, ŞİMDİ (ön planda) tam ekran göster.
+        try {
+            int cur = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            int pvc = getSharedPreferences("aile", MODE_PRIVATE).getInt("upd_vc", 0);
+            String purl = getSharedPreferences("aile", MODE_PRIVATE).getString("upd_url", null);
+            if (pvc > cur && purl != null) {
+                startActivity(new Intent(this, UpdateActivity.class).putExtra("url", purl)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            }
+        } catch (Exception e) { /* yok say */ }
     }
 
     @Override
@@ -70,6 +81,13 @@ public class LauncherActivity
         if (token != null && !token.isEmpty()) bld.appendQueryParameter("fcm", token);
         String answer = getIntent() != null ? getIntent().getStringExtra("answer") : null;
         if (answer != null && !answer.isEmpty()) bld.appendQueryParameter("answer", answer);
+        // Kurulu sürümü web katmanına ilet; web, yeni sürüm varsa TAM EKRAN güncelleme
+        // uyarısını kullanıcının zaten baktığı ekranda gösterebilsin (TWA'da native tam
+        // ekran pencere Chrome sekmesinin üstüne güvenilir açılamıyor).
+        try {
+            int vc = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            bld.appendQueryParameter("appv", String.valueOf(vc));
+        } catch (Exception e) { /* yok say */ }
         return bld.build();
     }
 }

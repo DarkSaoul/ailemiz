@@ -208,7 +208,15 @@
         <receiver android:name=".CallActionReceiver" android:exported="false" />
         <receiver android:name=".UpdateInstallReceiver" android:exported="false" />
         <activity android:name=".UpdateActivity" android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true" />
+
+        <activity android:name=".IncomingCallActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:excludeFromRecents="true" />
 
         <meta-data
