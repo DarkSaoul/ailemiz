@@ -1,0 +1,29 @@
+AILEMIZ - ANDROID UYGULAMASI
+
+Dosyalar:
+  Ailemiz.apk              Telefonlara kurulacak uygulama (imzalı).
+  well-known/assetlinks.json  Siteye konacak doğrulama dosyası (aşağıya bakın).
+  android.keystore + android.keystore.txt  İmza anahtarı ve parolası. SAKLAYIN;
+     uygulamayı güncelleyince aynı anahtar gerekir, kaybolursa güncelleme kurulamaz.
+
+1) DOĞRULAMA DOSYASINI SİTEYE KOYUN (bir kez)
+   assetlinks.json dosyası şu adresten açılabilir olmalı:
+     https://ornek.com/.well-known/assetlinks.json
+   Sunucuda (ornek.com kök klasörü /var/www/ornek ise):
+     mkdir -p /var/www/ornek/.well-known
+     # assetlinks.json dosyasını oraya kopyalayın
+   Açılıp açılmadığını kontrol edin:
+     curl https://ornek.com/.well-known/assetlinks.json
+   Not: Bu dosya olmadan da uygulama çalışır ama üstte ince bir adres çubuğu görünür.
+        Dosya konunca tam ekran olur (adres çubuğu kaybolur).
+
+2) TELEFONLARA KURUN
+   - Ailemiz.apk dosyasını telefona gönderin (WhatsApp, e-posta, kablo farketmez).
+   - Dosyaya dokunun. "Bilinmeyen kaynak" uyarısı çıkarsa bu uygulamaya izin verin.
+   - Kurduktan sonra ilk açılışta bildirime İZİN VERİN (arama bildirimi için şart).
+   - İçeri giriş yine davet bağlantısı veya giriş koduyla yapılır.
+
+3) ARAMA BİLDİRİMİ
+   Uygulama kapalı/telefon kilitliyken bile, biri aradığında bildirim gelir ve çalar.
+   Bunun için: bildirim izni verilmiş olmalı ve telefonun pil ayarlarında
+   uygulamanın arka planda çalışması kısıtlanmamış olmalı.

@@ -1,0 +1,218 @@
+AİLEMİZ  |  Çalıştırma, güncelleme ve yedekleme
+
+Gereksinimler
+
+Node.js 22.13 veya daha yeni bir sürüm, node:sqlite modülü, GNU tar ve gzip gerekir.
+Ev ağı için ayrıca openssl ve iproute2 kullanılır. npm kurulumu gerekmez.
+Sürümü denetlemek için aşağıdaki komutları çalıştırın.
+
+    node -v
+    node -e 'require("node:sqlite")'
+
+Node 22 bazı sürümlerde SQLite için ExperimentalWarning yazabilir.
+
+Ev ağında kullanım
+
+Uygulama klasöründe ilk kurulumda aşağıdaki iki komutu sırayla çalıştırın.
+İlk komut kişisel yönetici adresini gösterir. Kimseyle paylaşmayın.
+
+    bash yerel.sh yonetici "Yönetici"
+    bash yerel.sh
+
+Sunucu zaten çalışıyorsa ikinci bir kopya başlatmayın. Ağ rotası yoksa uygulama
+yalnız bu bilgisayarda http://localhost:3917 üzerinden çalışır. Ev ağında telefonlar
+için terminalin gösterdiği HTTPS adresini kullanın. Ev ağı sertifikası kendinden
+imzalıdır. Cihazın güvenmediği bir sertifikayla bazı tarayıcı özellikleri çalışmayabilir.
+
+İlk güncelleme
+
+İlk açılışta mevcut messages.jsonl dosyası bir defa messages.sqlite içine aktarılır.
+Aktarım tam bir işlem olarak yapılır. Eski günlük değiştirilmez. Eksik son kayıt
+messages.jsonl.yarim içinde korunur. Ortadaki bozuk bir satır aktarımı durdurur.
+Yeni mesajlar yalnız SQLite'a yazılır. Eski günlük yeni mesajların yedeği değildir.
+Eski sürümle aynı veri dizinini yeniden açmayın. Güncellemeden sonra cihazlarda
+açık sayfayı bir kez yenileyin. Yeni dosyalar için yeterli disk alanı bulundurun.
+
+Yönetici ve giriş
+
+Yönetici, ana sayfada şifresiyle oturum açar. Aile üyeleri kişisel davet
+bağlantılarıyla veya yönetici tarafından belirlenen üye adı ve şifresiyle girer.
+Bağlantıları yalnız ilgili kişiye gönderin. Şifre tanımlamak üyenin tüm açık
+oturumlarını ve eski davetini iptal eder. Daveti yenilemek üye şifresini kaldırır.
+
+Yeni bir kurulumda ilk yönetici bağlantısını açın. “Aileyi yönet” ekranından
+kendi kartınıza gidip “Şifre belirle”yi seçin. Şifre tanımlandığında yönetici
+davet bağlantısı iptal edilir. Aynı karttan şifreyi değiştirebilir ya da diğer
+cihazların oturumunu kapatabilirsiniz. Şifre değiştiğinde diğer oturumlar kapanır.
+
+Telegram ile şifre yenileme
+
+Ana ekrandaki “Şifremi unuttum” seçeneği, önceden eşleştirilen kişisel Telegram
+sohbetine 10 dakika geçerli tek kullanımlık bağlantı gönderir. Şifre gönderilmez.
+Bağlantıyı açıp yeni şifrenizi belirleyin, ardından giriş yapın. Ev ağındaki
+uygulamayı kullanıyorsanız bağlantıyı aynı ağda açmanız gerekir. Sunucuyu yeniden
+başlatmak bekleyen şifre sıfırlama bağlantılarını geçersiz kılar.
+
+Bot anahtarını ve eşleştirmeyi kurulum paketine koymayın. Yeni bir kurulumda
+veya aynı botun anahtarını yenilediğinizde Bash terminalinde aşağıdaki komutları
+uygulama klasöründen çalıştırın. Sistem hizmetinde işlemleri aile kullanıcısı ile
+ve DATA_DIR=/var/lib/aile-app ortam değişkeniyle yapın.
+
+    umask 077
+    read -rsp 'Bot anahtarı ' ANAHTAR
+    echo
+    printf '%s' "$ANAHTAR" | node auth.js anahtar
+    unset ANAHTAR
+
+Yalnızca ilk eşleştirmede veya önceki bağlantının süresi dolmuşsa aşağıdaki
+komutu çalıştırın. Başkasının kullandığı botu bu amaçla kullanmayın.
+
+    node auth.js eslestir
+
+Özel bağlantıyı 24 saat içinde kendi Telegram hesabınızdan açıp Başlat'a basın.
+Sunucu açıksa yeni eşleştirme başlatıldıktan sonra hizmeti yeniden başlatın.
+Sadece bu bağlantıyla gelen özel sohbet kabul edilir. Eşleşme durumunu görmek için
+
+    node auth.js kontrol
+
+Bot ve Telegram sohbeti, veri klasöründe telegram.token ve telegram.json
+dosyalarında tutulur. Bot anahtarını, özel bağlantıyı veya bu dosyaları paylaşmayın.
+Aynı botun anahtarını güncellediğinizde tekrar eşleştirme gerekmez.
+
+Telegram'a erişemediğinizde yerel şifre kurtarma
+
+İlk olarak uygulamayı durdurun. Ardından Bash terminalinde proje klasöründe
+aşağıdaki komutları çalıştırın. Kendi şifrenizi komut satırı argümanı yapmayın.
+
+    read -rsp 'Yeni yönetici şifresi ' PAROLA
+    echo
+    printf '%s' "$PAROLA" | node server.js yonetici-sifre
+    unset PAROLA
+    bash yerel.sh
+
+Bu işlem yalnız yönetici oturumlarını kapatır. Sunucu kurulumunda önce
+systemctl stop aile-app komutunu kullanın. Şifre belirleme komutunu aile
+kullanıcısıyla DATA_DIR=/var/lib/aile-app ayarlayarak çalıştırın. Sonra
+systemctl start aile-app komutuyla hizmeti açın.
+
+Temiz kurulum paketi
+
+    bash paketle.sh
+
+Bu komut yalnız belirtilen kaynakları, yönergeyi ve testleri aile-app.tar.gz
+içine alır. Klasörün tamamını sıkıştırmayın. data/ ve data-yedek/ özel bilgiler
+içerebilir. .gitignore tek başına arşivleri veya önceden izlenen dosyaları korumaz.
+
+Aile araçları
+-------------
+Sohbette üç noktadan yanıtlama, tepki ve sabitleme seçeneklerini açın. Kendi
+metninizi düzenleyebilir ve kendi paylaşımlarınızı silebilirsiniz. Büyüteç ile
+metin ve dosya adlarını arayın veya sabitlenmiş mesajları açın. Çift tik birebir
+sohbette karşı taraf, grupta diğer tüm üyeler okuyunca belirir. Ataş ile en çok
+50 MB dosya veya video ekleyin. Video oynatma telefonun desteklediği biçime bağlıdır.
+
+Ailem bölümünde albüm, takvim, alışveriş, anket, grup görüşmesi ve canlı konum
+bulunur. Albümde yalnız grup medyası vardır. Doğum günleri için takvimde “Her yıl
+tekrarla” seçilir. Konum için cihaz izni ve her seferinde onay gerekir. Süre
+15, 30 veya 60 dakikadır. Arka planda güncelleme durabilir. Haritada aç seçilince
+koordinatlar OpenStreetMap'e gider. Konumlar bellekte tutulur ve yedeğe girmez.
+Acil yardım aileye ve bağlı Telegram hesabına haber verir. Acil servisleri aramaz.
+
+Aramalar sekmesi geçmişi gösterir. Grup görüşmesinde cihazlar birbirine bağlanır.
+Katılımcı sayısı arttıkça bağlantı ve pil tüketimi artar. Ekran paylaşımı destekleyen
+tarayıcılarda kameralı arama sırasında açılır. Ayarlar içindeki temalar ve sesler
+hesaba ve cihaza özeldir. Arka plandaki bildirim sesini telefon belirler.
+
+Yönetici, Cihazlar ve depolama ekranında açık oturumları, son başarısız girişleri,
+disk ve yedek durumunu görür. Bir cihazdan çıkış yapmak, o cihazın elindeki eski
+davet bağlantısını iptal etmez. Kayıp telefonda üye davetini veya şifresini yenileyin.
+Telegram yeni girişleri, üye eklemeyi, acil yardım ve günlük yedek hatalarını bildirir.
+monitor.js ayrı bir süreçtir. Art arda üç başarısız kontrolden sonra uyarı yollar.
+Sunucunun tamamı kapanırsa aynı makinedeki izleyici bildirim gönderemez.
+
+Alt dizin güncellemesi
+----------------------
+Mevcut /aile/ kurulumu için kur.sh çalıştırmayın. Uygulamanın ORIGIN değeri
+https://alan-adiniz/aile biçiminde olmalıdır. Nginx /aile/ ön ekini kaldırarak
+yerel 3917 portuna iletir. Oturum, davet, sıfırlama, simge ve bildirim bağlantıları
+aynı ön eki kullanır. Yeni paketi boş dizine açın. Önce kaynak ve veri yedeği alın.
+Mevcut yapılandırmayı ve veri dizinini koruyarak paket kökünde şu adımları uygulayın.
+
+    install -m 644 server.js family.js monitor.js auth.js messages.js push.js yedek.js /opt/aile-app/
+    install -m 644 public/* /opt/aile-app/public/
+    systemctl restart aile-app aile-app-izle
+    curl -fsS http://127.0.0.1:3917/health
+
+Debian veya Ubuntu sunucusuna ayrı alan adıyla yeni kurulum
+
+1. Alt alan adı için sunucunun IPv4 adresine giden bir A kaydı ekleyin.
+2. Gerekli Node.js sürümünün sunucuda sistem genelinde kullanılabildiğini kontrol edin.
+3. Üretilen temiz paketi sunucuya gönderin.
+
+    scp aile-app.tar.gz root@SUNUCU_IP:/root/
+
+4. Sunucuda paketi boş bir klasörde açın. Aşağıdaki değerleri kendinize göre değiştirin.
+
+    tar xzf aile-app.tar.gz
+    cd aile-app
+    bash kur.sh aile.ornek.com eposta@ornek.com "Yönetici"
+
+5. Yönetici bağlantısını kendi telefonunuzda açın. Aile kişilerini ekleyin.
+   Güncellemelerde aynı komutu kullanın. Uygulama /opt/aile-app altına kurulur.
+   Veri dizini /var/lib/aile-app, günlük yedek dizini /var/lib/aile-app-yedek olur.
+   Kayıtlara journalctl -u aile-app -n 50 ve journalctl -u coturn -n 50 ile bakın.
+
+Şifreli yedekler
+
+Her takvim günü ilk yedek alınır. Son 14 başarılı günlük .aile dosyası tutulur.
+Yedekler mesajları, aile listelerini, takvimi, anketleri, sesleri, gönderilen
+dosyaları, videoları ve fotoğrafları içerir. Eski bir yedek, sonradan silinmiş bir içeriği barındırabilir. Tam yedekler
+medya boyutuyla orantılı yer kullanır. Disk alanını izleyin. Eski sürümün düz metin
+yedekleri ve ilk aktarım günlüğü bu kurala dahil değildir. Otomatik silinmezler.
+
+Yerel kullanımda günlük anahtarı data/yedek.key içinde bulunur. Sunucuda varsayılan
+dosya /var/lib/aile-app/yedek.key olur. BACKUP_KEY_FILE ve BACKUP_DIR değişkenlerini
+kullanarak konumları değiştirebilirsiniz. Anahtarı yedeklerden ayrı ve güvenli bir
+yerde saklayın. Dosyayı kaybederseniz günlük yedeklerin şifresi açılamaz.
+
+Yönetici ekranında “Yedeği indir” ile ayrıca parolalı bir kopya oluşturabilirsiniz.
+En az 12 karakterlik benzersiz bir parola belirleyin. Bu parola saklanmaz.
+İndirilen dosyayı farklı bir diskte tutun. Yedeklerin içinde herkesin mesajları
+vardır. Yeni yedeklerde davet bağlantıları, oturumlar, bildirim abonelikleri ve
+özel anahtarlar yoktur. Geri yüklemeden sonra davetler ve bildirim anahtarları yenilenir.
+
+Geri yüklemeyi sınama
+
+Uygulama klasöründe aşağıdaki iki yöntemden birini kullanın. Araç mevcut bir
+hedefin üzerine yazmaz. Günlük yedek için tarih ve konumları değiştirin.
+
+    node yedek.js data-yedek/2026-12-27.aile ./kurtarilan data/yedek.key
+
+Parolayla indirilen yedek için Bash terminalinde
+
+    read -rsp 'Yedek parolası ' PAROLA
+    echo
+    printf '%s' "$PAROLA" | node yedek.js aile-yedek-2026-12-27.aile ./kurtarilan
+    unset PAROLA
+
+Doğrulama başarılıysa kurtarilan klasöründe db.json, messages.sqlite ve photos/
+bulunur. Bu klasördeki dosyalar okunabilir durumdadır. Klasörü koruyun.
+Geçiş yaparken önce hizmeti durdurun, mevcut veri dizinini koruyun ve yeni dizini
+kullanın. Önceki günlük yedekler için aynı yedek.key dosyasını koruyun. Anahtar
+yoksa yeni bir BACKUP_DIR seçin. Sunucuda veri dosyalarının sahibi aile:aile olmalı.
+Doğru DATA_DIR ve ORIGIN ile node server.js yonetici komutundan yeni yönetici
+bağlantısını alın. Yönetici şifresini belirleyin ve aile üyelerine yeni davet
+bağlantılarını iletin. Geri yükleme arşivlerine yönetici şifresi ve Telegram
+bilgileri dahil edilmez.
+
+Otomatik testler
+
+Aşağıdaki komutlar yalnızca geçici dizinleri ve deneme hesaplarını kullanır.
+
+    python3 tests/sunucu.py
+    python3 tests/tarayici.py
+    python3 tests/aile.py
+
+Son iki komut için Python Playwright ve Chromium gerekir. Kamera ve mikrofon
+sanaldır. Telefon bildirimlerini ve farklı ağlar arasındaki görüşmeleri ayrıca
+gerçek cihazlarla sınayın.

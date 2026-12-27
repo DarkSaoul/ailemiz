@@ -1,0 +1,39 @@
+# ===== Sırlar — ASLA commit edilmez =====
+*.keystore
+*.keystore.txt
+.kspw
+**/google-services.json
+*-firebase-adminsdk-*.json
+.env
+.env.*
+!ornek.env
+*.token
+telegram.json
+*.pem
+*.crt
+*.key
+
+# ===== Kullanıcı verileri =====
+data/
+data-yedek/
+*.sqlite*
+*.jsonl
+*.aile
+
+# ===== Android derleme =====
+aile-android/build/
+aile-android/app/build/
+aile-android/.gradle/
+aile-android/local.properties
+*.apk
+*.aab
+*.idsig
+manifest-checksum.txt
+.idea/
+
+# ===== Genel =====
+*.log
+*.tar.gz
+__pycache__/
+node_modules/
+.DS_Store

@@ -1,0 +1,18 @@
+{
+  "project_info": {
+    "project_number": "BURAYA_SENDER_ID",
+    "project_id": "kendi-firebase-projen",
+    "storage_bucket": "kendi-firebase-projen.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:XXXXXXXXXXXX:android:XXXXXXXXXXXXXXXX",
+        "android_client_info": { "package_name": "com.ornek.aile" }
+      },
+      "api_key": [ { "current_key": "BURAYA_FIREBASE_API_KEY" } ],
+      "services": {}
+    }
+  ],
+  "configuration_version": "1"
+}

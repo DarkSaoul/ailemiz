@@ -1,0 +1,13 @@
+/data/
+/data-yedek/
+*.sqlite*
+*.jsonl
+*.aile
+*.key
+*.pem
+*.crt
+.env*
+*.tar.gz
+__pycache__/
+*.token
+telegram.json

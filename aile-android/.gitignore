@@ -1,0 +1,18 @@
+# İmza anahtarı ve parolalar — ASLA paylaşmayın
+*.keystore
+*.keystore.txt
+.kspw
+# Firebase yapılandırması (kendi projenizle oluşturun)
+app/google-services.json
+# Derleme çıktıları
+/build/
+/app/build/
+/.gradle/
+*.apk
+*.aab
+*.idsig
+# Yerel/ortam
+local.properties
+*.log
+manifest-checksum.txt
+.idea/
