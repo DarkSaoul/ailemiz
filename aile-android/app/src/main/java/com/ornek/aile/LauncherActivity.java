@@ -25,9 +25,13 @@ import android.os.Bundle;
 
 public class LauncherActivity
         extends com.google.androidbrowserhelper.trusted.LauncherActivity {
-    
 
-    
+    // TWA'yı (ve Chrome sekmesine düşmesini) tamamen devre dışı bırak: her telefonda
+    // uygulamayı APK içindeki WebView'de (WebAppActivity) açacağız.
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        return false;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,6 +60,14 @@ public class LauncherActivity
                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));
             }
         } catch (Exception e) { /* yok say */ }
+
+        // Uygulamayı APK içindeki WebView'de aç (TWA/Chrome yok). getLaunchingUrl()
+        // temel adrese fcm/answer/appv parametrelerini ekler; arama cevaplama da böyle çalışır.
+        Intent web = new Intent(this, WebAppActivity.class)
+                .setData(getLaunchingUrl())
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(web);
+        finish();
     }
 
     @Override
