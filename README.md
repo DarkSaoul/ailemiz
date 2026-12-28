@@ -6,11 +6,30 @@ Hedef kullanıcılar: bir çocuk, büyükanneler ve anne-baba gibi küçük, gü
 
 > Bu depo, çalışan bir kurulumdan **tüm gizli bilgiler çıkarılarak** hazırlanmıştır. Aşağıdaki "Çıkarılanlar" bölümüne bakın; kendi sırlarınızı kendiniz oluşturmalısınız.
 
+## Ekran görüntüleri
+
+> İsimler ve içerik **örnektir**; gizlilik için gerçek kişisel bilgiler ve fotoğraflar kullanılmamıştır. Arama ekranları temsilîdir.
+
+<table>
+  <tr>
+    <td align="center"><img src="ekranlar/01-ana-ekran.jpg" width="230"><br><sub>Ana ekran</sub></td>
+    <td align="center"><img src="ekranlar/02-sohbet.jpg" width="230"><br><sub>Sohbet</sub></td>
+    <td align="center"><img src="ekranlar/06-gelen-arama.png" width="230"><br><sub>Kilit ekranında gelen arama</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="ekranlar/05-goruntulu-arama.png" width="230"><br><sub>Görüntülü görüşme</sub></td>
+    <td align="center"><img src="ekranlar/03-ayarlar.jpg" width="230"><br><sub>Ayarlar</sub></td>
+    <td align="center"><img src="ekranlar/04-aramalar.jpg" width="230"><br><sub>Arama geçmişi</sub></td>
+  </tr>
+</table>
+
+Tek dosyalık (görseller gömülü) tanıtım sayfası: [`ailemiz-tanitim.html`](ailemiz-tanitim.html).
+
 ## Özellikler
 - Birebir ve **aile grubu** sohbeti, **sesli mesaj**, fotoğraf (kamera + galeri), mesaj silme
 - **Sesli/görüntülü arama** (WebRTC), isteğe bağlı TURN desteği
 - **Konum paylaşımı** (görünür/onaylı), çevrim içi / son görülme
-- **Web Push** bildirimleri (VAPID) + Android'de **FCM ile tam ekran arama ekranı**
+- **Web Push** bildirimleri (VAPID) + Android'de **FCM ile tam ekran arama ekranı** ve **native mesaj bildirimleri** (gönderenin profil fotoğrafıyla)
 - Yönetici paneli, günlük şifreli **yedekleme**, Telegram ile şifre kurtarma
 - Android: **uygulama içi güncelleme** (yeni sürümde tam ekran "Güncelle" penceresi)
 
