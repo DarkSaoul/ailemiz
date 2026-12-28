@@ -199,3 +199,6 @@ progress{display:block;width:100%;height:18px;margin:12px 0}
   .tabs button,.easy .tabs button{font-size:13px}
   .scroll,.calls{padding-inline:12px}.grid{gap:10px}
 }
+
+/* Zoom/çift dokunuş yakınlaştırmayı kapat (viewport + bu) — CSP uyumlu */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
