@@ -2,12 +2,19 @@ package com.ornek.aile;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -44,6 +51,12 @@ public class WebAppActivity extends Activity {
     private String pendingGeoOrigin;
     private ValueCallback<Uri[]> filePathCallback;
 
+    // Arama sesi yönetimi (hoparlör/kulaklık, yakınlık, ekranı uyanık tutma).
+    private AudioManager audioManager;
+    private PowerManager.WakeLock proximityLock;
+    private AudioFocusRequest focusReq;
+    private boolean inCall, speakerOn;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -62,6 +75,12 @@ public class WebAppActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.setBackgroundColor(Color.parseColor("#FFF6E9"));
         setContentView(web);
+
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm != null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+            proximityLock = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "ailemiz:call");
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -138,8 +157,13 @@ public class WebAppActivity extends Activity {
             }
         });
 
-        // Açılışta kamera + mikrofon izni (tek seferlik), arama anında takılmasın diye.
-        ensureCallPermissions();
+        // Web arama ekranı sesi hoparlör/kulaklık arasında değiştirebilsin (uygulama içi köprü).
+        web.addJavascriptInterface(new CallBridge(), "AndroidCall");
+
+        // Açılışta izinler: kamera, mikrofon ve (Android 13+) bildirim.
+        ensureStartupPermissions();
+        // Tek seferlik sistem ayarları: kilit ekranında arama ekranı + pil muafiyeti.
+        oneTimeSystemPrompts();
 
         web.loadUrl(urlFromIntent(getIntent(), base));
     }
@@ -176,11 +200,101 @@ public class WebAppActivity extends Activity {
         return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private void ensureCallPermissions() {
+    private void ensureStartupPermissions() {
         List<String> need = new ArrayList<>();
         if (!hasPerm(Manifest.permission.CAMERA)) need.add(Manifest.permission.CAMERA);
         if (!hasPerm(Manifest.permission.RECORD_AUDIO)) need.add(Manifest.permission.RECORD_AUDIO);
+        // Android 13+ bildirim izni: kapalıyken arama/mesaj haber verebilmek için şart.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) need.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_INITIAL);
+    }
+
+    // Kilit ekranında arama ekranı (Android 14+) ve pil muafiyeti — her biri yalnızca bir kez sorulur.
+    private void oneTimeSystemPrompts() {
+        android.content.SharedPreferences sp = getSharedPreferences("aile", MODE_PRIVATE);
+        // Tam ekran arama niyeti: Android 14+ yandan yüklenen uygulamada varsayılan kapalı olabilir.
+        if (Build.VERSION.SDK_INT >= 34 && !sp.getBoolean("fsi_asked", false)) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null && !nm.canUseFullScreenIntent()) {
+                sp.edit().putBoolean("fsi_asked", true).apply();
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            Uri.parse("package:" + getPackageName())));
+                    return; // ayar ekranından döndükten sonra pili bir sonraki açılışta sor
+                } catch (Exception e) { /* yok say */ }
+            }
+        }
+        // Pil optimizasyonu muafiyeti: bazı telefonlar kapalıyken bildirimleri keser.
+        if (!sp.getBoolean("batt_asked", false)) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                sp.edit().putBoolean("batt_asked", true).apply();
+                try {
+                    startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) { /* yok say */ }
+            }
+        }
+    }
+
+    // --- Arama sesi: hoparlör/kulaklık, yakınlık sensörü, ekranı uyanık tutma ---
+    // Web arama ekranından çağrılır (window.AndroidCall).
+    final class CallBridge {
+        @JavascriptInterface public void start(final boolean video) { runOnUiThread(() -> callStart(video)); }
+        @JavascriptInterface public void stop() { runOnUiThread(() -> callStop()); }
+        @JavascriptInterface public void speaker(final boolean on) { runOnUiThread(() -> { if (inCall) applySpeaker(on); }); }
+    }
+
+    private void callStart(boolean video) {
+        if (audioManager == null) return;
+        inCall = true;
+        audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+        requestAudioFocus();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        applySpeaker(video); // görüntülü: hoparlör; sesli: kulaklık (hoparlör kapalı)
+    }
+
+    private void applySpeaker(boolean on) {
+        speakerOn = on;
+        if (audioManager != null) audioManager.setSpeakerphoneOn(on);
+        // Kulaklık modunda telefonu kulağa yaklaştırınca ekran kapansın; hoparlörde açık kalsın.
+        if (inCall && !on) acquireProximity(); else releaseProximity();
+    }
+
+    private void callStop() {
+        if (!inCall) return;
+        inCall = false;
+        releaseProximity();
+        abandonAudioFocus();
+        if (audioManager != null) {
+            audioManager.setSpeakerphoneOn(false);
+            audioManager.setMode(AudioManager.MODE_NORMAL);
+        }
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void requestAudioFocus() {
+        if (audioManager == null) return;
+        AudioAttributes aa = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+        focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(aa).build();
+        audioManager.requestAudioFocus(focusReq);
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager != null && focusReq != null) audioManager.abandonAudioFocusRequest(focusReq);
+        focusReq = null;
+    }
+
+    private void acquireProximity() {
+        try { if (proximityLock != null && !proximityLock.isHeld()) proximityLock.acquire(); } catch (Exception e) { /* yok say */ }
+    }
+
+    private void releaseProximity() {
+        try { if (proximityLock != null && proximityLock.isHeld()) proximityLock.release(); } catch (Exception e) { /* yok say */ }
     }
 
     // WebRTC'nin istediği kamera/mikrofon kaynaklarını, Android izinleri de tamsa ver.
@@ -257,6 +371,7 @@ public class WebAppActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        callStop();
         if (web != null) {
             web.loadUrl("about:blank");
             web.destroy();

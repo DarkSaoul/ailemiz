@@ -486,15 +486,27 @@ function ringing(kind) {
 }
 
 // ---------- Arama ----------
-let call = null; // {id,p,video,caller,state,pc,local,q,cands,front}
+let call = null; // {id,p,video,caller,state,pc,local,q,cands,front,speaker}
 let autoAnswer = ''; // arama bildiriminden gelindiğinde otomatik açılacak arama kimliği
+// Native Android uygulamasında ses yönü (hoparlör/kulaklık), yakınlık ve ekran yönetimi
+// window.AndroidCall köprüsüyle yapılır. Tarayıcıda bu köprü yoktur; hoparlör düğmesi gizlenir.
+const nativeAudio = typeof window.AndroidCall === 'object' && window.AndroidCall;
+const callAudio = {
+  start: v => { try { nativeAudio && nativeAudio.start(!!v); } catch (e) { /* yok say */ } },
+  stop: () => { try { nativeAudio && nativeAudio.stop(); } catch (e) { /* yok say */ } },
+  speaker: on => { try { nativeAudio && nativeAudio.speaker(!!on); } catch (e) { /* yok say */ } }
+};
+function setSpeaker(c, on) { c.speaker = on; callAudio.speaker(on); }
 async function media(video) {
   if (!navigator.mediaDevices) throw new Error('Bu tarayıcı aramayı desteklemiyor');
   const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
   try { return await navigator.mediaDevices.getUserMedia({ audio, video: video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false }); }
   catch (e) {
-    if (video && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) return media(false);
-    throw new Error(e.name === 'NotAllowedError' ? 'Mikrofon ve kamera izni gerekiyor. İzin verip tekrar deneyin.' : 'Mikrofon açılamadı');
+    // Görüntülü aramada kamera yoksa veya kameraya izin verilmediyse sesli olarak devam et.
+    if (video && ['NotFoundError', 'NotReadableError', 'NotAllowedError', 'OverconstrainedError'].includes(e.name)) {
+      try { return await media(false); } catch (e2) { e = e2; }
+    }
+    throw new Error(e.name === 'NotAllowedError' ? 'Mikrofon izni gerekiyor. İzin verip tekrar deneyin.' : 'Mikrofon açılamadı');
   }
 }
 let far, near, wake;
@@ -513,6 +525,7 @@ function drawCall(text) {
   const at = c.local && c.local.getAudioTracks()[0], vt = hasVid && c.local.getVideoTracks()[0];
   ctl.replaceChildren(...(inc ? [b('end', 'Reddet', hang, 'red'), b(c.video ? 'video' : 'phone', 'Aç', answer, 'green')] : [
     at && b('mic', at.enabled ? 'Sesi kapat' : 'Sesi aç', () => { at.enabled = !at.enabled; drawCall(); }, at.enabled ? '' : 'off'),
+    nativeAudio && b('speaker', 'Hoparlör', () => { setSpeaker(c, !c.speaker); drawCall(); }, c.speaker ? 'off' : ''),
     vt && !c.display && b('video', vt.enabled ? 'Kamerayı kapat' : 'Kamerayı aç', () => { vt.enabled = !vt.enabled; drawCall(); }, vt.enabled ? '' : 'off'),
     vt && live && navigator.mediaDevices.getDisplayMedia && b('display',c.display?'Paylaşımı bitir':'Ekran paylaş',act(()=>shareDisplay(c))),
     vt && !c.display && b('flip', 'Çevir', act(flip)), b('end', 'Bitir', hang, 'red')].filter(Boolean)));
@@ -538,6 +551,7 @@ async function startCall(p, video) {
   drawCall('Hazırlanıyor');
   try {
     c.local = await media(video); if (call !== c) return stopLocal(c);
+    c.speaker = !!video; callAudio.start(video); // görüntülüde hoparlör, seslide kulaklık
     drawCall('Aranıyor'); const r = await api('call', { to: p.id, video, cid });
     c.id = r.id; if (call !== c) { api('call/' + r.id + '/end', { cid }).catch(() => {}); return; }
     ringing('out');
@@ -558,6 +572,7 @@ async function answer() {
   c.state = 'answering'; ringing(); drawCall('Bağlanıyor');
   try {
     c.local = await media(c.video); if (call !== c) return stopLocal(c);
+    c.speaker = !!c.video; callAudio.start(c.video); // görüntülüde hoparlör, seslide kulaklık
     drawCall(); await peer(c);
     if (call !== c) return;
     await api('call/' + c.id + '/accept', { cid });
@@ -601,6 +616,7 @@ async function onSignal(c, s) {
 }
 const stopLocal = c => { if (c.local) c.local.getTracks().forEach(t => t.stop()); };
 function close(c) {
+  callAudio.stop();
   ringing(); displayStop(c); stopLocal(c); clearInterval(c.tm); clearTimeout(c.rt); clearTimeout(c.ft); if (c.pc) c.pc.close();
   if (wake) { wake.release().catch(() => {}); wake = null; }
   if (call === c) { call = null; drawCall(); requestAnimationFrame(markRead); }
@@ -811,7 +827,8 @@ Object.assign(I,{
   search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
   clip:'<path d="m8 13 7-7a3 3 0 0 1 4 4L9 20a5 5 0 0 1-7-7L13 2M6 15l8-8"/>',
   display:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
-  sos:'<path d="M11 4 2 20h20L13 4q-1-2-2 0Zm1 5v5m0 3h.01"/>'
+  sos:'<path d="M11 4 2 20h20L13 4q-1-2-2 0Zm1 5v5m0 3h.01"/>',
+  speaker:'<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'
 });
 const button=(label,fn,cls='btn line',ic)=>h('button',{type:'button',class:cls,onclick:act(fn)},ic?svg(ic):null,label);
 const field=(name,type='text',value='')=>h('input',{class:'field',type,value,'aria-label':name,placeholder:name,maxLength:120});
@@ -825,7 +842,7 @@ let meeting=null, roster={users:[]}, meetingPending=false;
 function applyPrefs() {
   const e=document.documentElement;
   e.classList.toggle('night',!!prefs.night); e.classList.toggle('easy',!!prefs.easy);
-  e.dataset.wall=prefs.wall || 'plain'; e.dataset.size=prefs.size || 'normal';
+  e.dataset.wall=prefs.wall || 'plain'; e.dataset.size=prefs.size || 'large';
   $('meta[name=theme-color]').content=prefs.night?'#10262c':'#FFF6E9';
 }
 function initPrefs() {
@@ -873,7 +890,7 @@ function settings() {
   const toggle=(label,k)=>h('label',{class:'between switch'},label,h('input',{type:'checkbox',checked:!!prefs[k],onchange:e=>pref(k,e.target.checked)}));
   return h('div',{class:'stack'},
     h('div',{class:'panel'},h('h2',{},'Görünüm'),toggle('Gece modu','night'),toggle('Sade görünüm','easy'),
-      options('Yazı boyutu',{normal:'Normal',large:'Büyük',xl:'Çok büyük'},prefs.size||'normal',v=>pref('size',v)),
+      options('Yazı boyutu',{normal:'Normal',large:'Büyük',xl:'Çok büyük'},prefs.size||'large',v=>pref('size',v)),
       options('Sohbet duvar kâğıdı',{plain:'Düz',dots:'Puantiyeli',leaf:'Adaçayı',sky:'Gökyüzü'},prefs.wall||'plain',v=>pref('wall',v))),
     h('div',{class:'panel'},h('h2',{},'Sesler'),
       options('Gelen arama zili',{classic:'Klasik',...tones},prefs.ring||'classic',v=>{pref('ring',v);sound(v,true);}),
@@ -1237,7 +1254,9 @@ const roomApi=(action,c,extra)=>tool('room',{action,cid,id:c.id,...extra});
 function drawControls(c) {
   const a=c.local.getAudioTracks()[0],v=c.local.getVideoTracks()[0];
   const toggle=(track,title,ic)=>button(title+(track.enabled?' kapat':' aç'),()=>{track.enabled=!track.enabled;drawControls(c);},track.enabled?'':'off',ic);
-  c.actions.replaceChildren(...[a&&toggle(a,'Sesi','mic'),v&&!c.display&&toggle(v,'Kamerayı','video'),
+  c.actions.replaceChildren(...[a&&toggle(a,'Sesi','mic'),
+    nativeAudio&&button('Hoparlör',()=>{setSpeaker(c,!c.speaker);drawControls(c);},c.speaker?'off':'','speaker'),
+    v&&!c.display&&toggle(v,'Kamerayı','video'),
     v&&navigator.mediaDevices.getDisplayMedia&&button(c.display?'Paylaşımı bitir':'Ekran paylaş',()=>shareDisplay(c),'','display'),
     button('Ayrıl',()=>leaveMeeting(c),'red','end')].filter(Boolean));
 }
@@ -1330,6 +1349,7 @@ async function enterMeeting() {
     c.local=await media(true); c.ice=await api('ice');
     if(me!==self || call) return stopLocal(c);
     meeting=c;
+    c.speaker=true; callAudio.start(true); // grup görüşmesi görüntülü: hoparlör
     c.mine=meetingTile(c,me.id).video;c.mine.srcObject=c.local;
     drawControls(c);
     c.title.textContent='Katılıyorsunuz…';
@@ -1346,7 +1366,7 @@ async function enterMeeting() {
 }
 function leaveMeeting(c,notify=true) {
   if(!c || meeting!==c)return;
-  meeting=null;
+  meeting=null; callAudio.stop();
   if(notify&&c.id)roomApi('leave',c).catch(()=>{});
   for(const id of c.peers.keys())removePeer(c,id);
   stopLocal(c);displayStop(c);

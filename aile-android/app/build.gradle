@@ -58,8 +58,8 @@ android {
         applicationId "com.ornek.aile"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 11
-        versionName "11"
+        versionCode 12
+        versionName "12"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name
