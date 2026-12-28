@@ -30,8 +30,8 @@
   .hero .tags span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:600;color:var(--ink2);}
   .hero-shot{display:flex;justify-content:center;}
   /* telefon çerçevesi */
-  .phone{background:#0a2228;padding:10px;border-radius:30px;box-shadow:0 24px 60px rgba(16,46,54,.28);width:252px;}
-  .phone img{width:100%;display:block;border-radius:22px;}
+  .phone{background:#0a2228;padding:11px;border-radius:32px;box-shadow:0 24px 60px rgba(16,46,54,.28);width:336px;max-width:86vw;}
+  .phone img{width:100%;display:block;border-radius:24px;cursor:zoom-in;}
   .shot{display:flex;justify-content:center;}
   /* bölüm başlığı */
   .sec{padding:52px 0;}
@@ -40,8 +40,8 @@
   .sec-head h2{font-size:34px;margin-top:8px;letter-spacing:-.4px;}
   .sec-head p{color:var(--muted);margin-top:10px;font-size:17px;}
   /* özellik satırları */
-  .feat{display:grid;grid-template-columns:.85fr 1.15fr;gap:48px;align-items:center;padding:40px 0;border-bottom:1px solid var(--line);}
-  .feat.rev{grid-template-columns:1.15fr .85fr;}
+  .feat{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;padding:44px 0;border-bottom:1px solid var(--line);}
+  .feat.rev{grid-template-columns:1fr 1fr;}
   .feat.rev .shot{order:2;}
   .feat-txt h3{font-size:27px;letter-spacing:-.3px;}
   .feat-txt p{color:var(--muted);margin-top:12px;font-size:17px;}
@@ -73,6 +73,10 @@
     .grid{grid-template-columns:1fr;}
     .sec-head h2{font-size:28px;}
   }
+  /* tıkla-büyüt */
+  #lb{display:none;position:fixed;inset:0;background:rgba(10,20,24,.93);z-index:100;align-items:center;justify-content:center;padding:18px;cursor:zoom-out;}
+  #lb img{max-width:min(94vw,460px);max-height:94vh;border-radius:26px;box-shadow:0 20px 70px rgba(0,0,0,.55);}
+  #lb .hint{position:fixed;top:16px;left:0;right:0;text-align:center;color:#cfe6ea;font-size:13px;}
 </style>
 </head>
 <body>
@@ -177,5 +181,16 @@
   <b>Ailemiz</b> — aile için güvenli iletişim · Web &amp; Android · Açık kaynak (MIT)<br>
   Ekran görüntülerindeki isimler ve içerik örnektir; gizlilik için gerçek kişisel bilgiler kullanılmamıştır.
 </footer>
+
+<div id="lb"><span class="hint">Kapatmak için dokunun</span><img alt=""></div>
+<script>
+  (function(){
+    var lb=document.getElementById('lb'), lbimg=lb.querySelector('img');
+    document.querySelectorAll('.phone img').forEach(function(im){
+      im.addEventListener('click',function(){lbimg.src=im.src;lb.style.display='flex';});
+    });
+    lb.addEventListener('click',function(){lb.style.display='none';lbimg.src='';});
+  })();
+</script>
 </body>
 </html>
