@@ -516,7 +516,7 @@ function drawCall(text) {
   if (!far) { far = h('video', { class: 'far', autoplay: true, playsInline: true }); near = h('video', { class: 'near', autoplay: true, playsInline: true, muted: true }); near.setAttribute('muted', ''); callEl.replaceChildren(far, near, h('div', { class: 'face' }), h('div', { class: 'ctl' })); }
   const hasVid = c.local && c.local.getVideoTracks().length > 0;
   callEl.className = (c.video ? 'video' : 'audio') + (live ? ' live' : ' ring'); callEl.hidden = false;
-  near.hidden = !hasVid; near.classList.toggle('mir', !c.display && c.front !== false);
+  near.hidden = !hasVid; near.classList.remove('mir'); // önizleme aynalanmasın (karşı taraf zaten düz görüyor)
   if (c.local && near.srcObject !== (c.display||c.local)) near.srcObject = c.display||c.local;
   callEl.querySelector('.face').replaceChildren(face(c.p), h('b', {}, c.p.name), h('span', { class: 'cs' }, text || c.text || ''));
   if (text) c.text = text;
